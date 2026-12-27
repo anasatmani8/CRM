@@ -11,6 +11,22 @@ export class ApiError extends Error {
   }
 }
 
+// The errors that have a page of their own, see ErrorPage
+export type ErrorStatus = 401 | 403 | 404 | 500;
+
+// Which error page fits when a page could not be loaded. null means none does,
+// e.g. when the server cannot be reached: then the message says more.
+export function getErrorStatus(error: unknown): ErrorStatus | null {
+  if (!(error instanceof ApiError)) {
+    return null;
+  }
+  const { status } = error;
+  if (status === 401 || status === 403 || status === 404) {
+    return status;
+  }
+  return status >= 500 ? 500 : null;
+}
+
 export function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.';
 }
@@ -25,6 +41,9 @@ export function setSessionLostHandler(handler: () => void) {
 async function readErrorMessage(response: Response): Promise<string> {
   if (response.status === 403) {
     return 'You do not have permission to do this.';
+  }
+  if (response.status >= 500) {
+    return 'The server had a problem. Please try again in a moment.';
   }
   const fallback = `Request failed (HTTP ${response.status}).`;
 

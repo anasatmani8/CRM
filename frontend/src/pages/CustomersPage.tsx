@@ -7,9 +7,14 @@ import {
   type Customer,
   type CustomerInput,
 } from '../api/customers';
-import { getErrorMessage } from '../api/client';
+import {
+  getErrorMessage,
+  getErrorStatus,
+  type ErrorStatus,
+} from '../api/client';
 import { CustomerForm } from '../components/CustomerForm';
 import { CustomerTable } from '../components/CustomerTable';
+import { ErrorPage } from '../components/ErrorPage';
 
 interface Props {
   canDelete: boolean;
@@ -21,6 +26,7 @@ export function CustomersPage({ canDelete }: Props) {
   const [editing, setEditing] = useState<Customer | null>(null);
   const [busy, setBusy] = useState(true); // a request is running
   const [error, setError] = useState<string | null>(null);
+  const [loadStatus, setLoadStatus] = useState<ErrorStatus | null>(null);
 
   // Handles its own errors: a failed refresh must not look like a failed save.
   const loadCustomers = useCallback(
@@ -30,8 +36,10 @@ export function CustomersPage({ canDelete }: Props) {
           setCustomers(data);
           setError(null);
         },
-        (err: unknown) =>
-          setError(`Could not load customers. ${getErrorMessage(err)}`),
+        (err: unknown) => {
+          setError(`Could not load customers. ${getErrorMessage(err)}`);
+          setLoadStatus(getErrorStatus(err));
+        },
       ),
     [],
   );
@@ -75,6 +83,18 @@ export function CustomersPage({ canDelete }: Props) {
     } finally {
       setBusy(false);
     }
+  }
+
+  // Only when there is nothing to show. If a later reload fails, the list and
+  // anything typed into the form stay, and the banner below reports the error.
+  if (!customers && loadStatus) {
+    return (
+      <ErrorPage status={loadStatus}>
+        <button className="primary" onClick={handleRetry} disabled={busy}>
+          Try again
+        </button>
+      </ErrorPage>
+    );
   }
 
   return (

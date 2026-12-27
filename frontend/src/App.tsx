@@ -1,14 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link, Route, Routes } from 'react-router';
 import { getCurrentUser, signOut, type User } from './api/auth';
-import { getErrorMessage, setSessionLostHandler } from './api/client';
+import {
+  getErrorMessage,
+  getErrorStatus,
+  setSessionLostHandler,
+  type ErrorStatus,
+} from './api/client';
+import { ErrorPage } from './components/ErrorPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { LoginPage } from './pages/LoginPage';
 import './App.css';
 
+const homeLink = (
+  <Link className="button primary" to="/">
+    Go to customers
+  </Link>
+);
+
 function App() {
-  // undefined: not known yet, null: nobody is signed in
-  const [user, setUser] = useState<User | null | undefined>(undefined);
+  // undefined: not known yet, null: nobody is signed in,
+  // 'expired': was signed in, but the server no longer accepts the session
+  const [user, setUser] = useState<User | null | undefined | 'expired'>(
+    undefined,
+  );
   const [error, setError] = useState<string | null>(null);
+  const [loadStatus, setLoadStatus] = useState<ErrorStatus | null>(null);
 
   const loadUser = useCallback(
     () =>
@@ -17,16 +34,27 @@ function App() {
           setUser(currentUser);
           setError(null);
         },
-        (err: unknown) => setError(getErrorMessage(err)),
+        (err: unknown) => {
+          setError(getErrorMessage(err));
+          setLoadStatus(getErrorStatus(err));
+        },
       ),
     [],
   );
 
   useEffect(() => {
-    // Any 401 while working, e.g. an expired session, leads back to the login
-    setSessionLostHandler(() => setUser(null));
+    // A 401 only means "expired" for someone who was signed in. It is also the
+    // answer to a first visit and to a wrong password.
+    setSessionLostHandler(() =>
+      setUser((current) => (current ? 'expired' : null)),
+    );
     void loadUser();
   }, [loadUser]);
+
+  function handleSignedIn(signedInUser: User) {
+    setError(null); // may still hold a message for the previous user
+    setUser(signedInUser);
+  }
 
   async function handleSignOut() {
     try {
@@ -34,8 +62,22 @@ function App() {
       setError(null);
       setUser(null);
     } catch (err) {
+      if (getErrorStatus(err) === 401) {
+        setUser(null); // The session had already ended
+        return;
+      }
       setError(`Could not sign out. ${getErrorMessage(err)}`);
     }
+  }
+
+  if (user === undefined && loadStatus) {
+    return (
+      <ErrorPage status={loadStatus}>
+        <button className="primary" onClick={loadUser}>
+          Try again
+        </button>
+      </ErrorPage>
+    );
   }
 
   if (user === undefined) {
@@ -53,8 +95,18 @@ function App() {
     );
   }
 
+  if (user === 'expired') {
+    return (
+      <ErrorPage status={401}>
+        <button className="primary" onClick={() => setUser(null)}>
+          Sign in again
+        </button>
+      </ErrorPage>
+    );
+  }
+
   if (user === null) {
-    return <LoginPage onSignedIn={setUser} />;
+    return <LoginPage onSignedIn={handleSignedIn} />;
   }
 
   return (
@@ -73,7 +125,25 @@ function App() {
           {error}
         </p>
       )}
-      <CustomersPage canDelete={user.role === 'admin'} />
+      <Routes>
+        <Route
+          index
+          element={<CustomersPage canDelete={user.role === 'admin'} />}
+        />
+        <Route
+          path="*"
+          element={<ErrorPage status={404}>{homeLink}</ErrorPage>}
+        />
+        {/* To look at the pages, e.g. /errors/403. Not part of the real build */}
+        {import.meta.env.DEV &&
+          ([401, 403, 404, 500] as const).map((status) => (
+            <Route
+              key={status}
+              path={`errors/${status}`}
+              element={<ErrorPage status={status}>{homeLink}</ErrorPage>}
+            />
+          ))}
+      </Routes>
     </>
   );
 }

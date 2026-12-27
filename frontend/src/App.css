@@ -27,6 +27,26 @@ main {
   margin-bottom: 20px;
 }
 
+.error-page {
+  max-width: 520px;
+  padding-top: 80px;
+  text-align: center;
+}
+
+.error-page h1 {
+  margin-bottom: 12px;
+}
+
+.error-page p {
+  margin-bottom: 24px;
+}
+
+.error-page .error-code {
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .page-header {
   display: flex;
   align-items: baseline;
@@ -79,7 +99,8 @@ input {
   border-radius: 6px;
 }
 
-button {
+button,
+.button {
   padding: 6px 12px;
   font: inherit;
   font-size: 14px;
@@ -87,11 +108,13 @@ button {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
 
-button:hover:not(:disabled) {
+button:hover:not(:disabled),
+.button:hover {
   border-color: currentColor;
 }
 
@@ -100,7 +123,8 @@ button:disabled {
   cursor: default;
 }
 
-button.primary {
+button.primary,
+.button.primary {
   color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
