@@ -3,6 +3,7 @@ import {
   StandardSchemaValidationPipe,
 } from '@nestjs/common';
 import { FRONTEND_ORIGIN } from './app.constants.js';
+import { BrowserErrorFilter } from './browser-error.filter.js';
 
 // Shared by main.ts and the e2e tests, so tests exercise the real configuration.
 export function configureApp(app: INestApplication): void {
@@ -20,4 +21,7 @@ export function configureApp(app: INestApplication): void {
 
   // Validates every parameter that declares a schema, e.g. @Body({ schema })
   app.useGlobalPipes(new StandardSchemaValidationPipe());
+
+  // Errors as a readable page when an API address is opened in the browser
+  app.useGlobalFilters(new BrowserErrorFilter(app.getHttpAdapter()));
 }
