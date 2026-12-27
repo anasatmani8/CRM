@@ -36,6 +36,9 @@
 body,
 h1,
 h2,
-p {
+p,
+dl,
+dd,
+ol {
   margin: 0;
 }

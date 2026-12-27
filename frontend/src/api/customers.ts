@@ -15,6 +15,12 @@ export async function getCustomers(): Promise<Customer[]> {
   return response.json();
 }
 
+// The ID comes from the page address, where anyone can type anything
+export async function getCustomer(id: string): Promise<Customer> {
+  const response = await request(`/customers/${encodeURIComponent(id)}`);
+  return response.json();
+}
+
 export async function createCustomer(data: CustomerInput): Promise<void> {
   await request('/customers', jsonBody('POST', data));
 }

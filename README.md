@@ -15,11 +15,9 @@ customers of their own organization.
 - Create, view, edit and delete customers
 - Several organizations in one database, each seeing only its own data
 - Roles: only admins can delete customers
-- Interaction history per customer (calls, meetings, emails, notes), API only
+- Interaction history per customer on a profile page (calls, meetings,
+  emails, notes)
 - Error pages for 401, 403, 404 and 500
-
-Planned next: a customer profile page that shows the interaction history and has
-a form to add to it.
 
 ## Getting started
 
@@ -60,6 +58,9 @@ npm run dev         # http://localhost:5173
 | `employee@demo.example` | Demo Company | Employee |
 | `admin@second.example` | Second Company | Admin |
 
+Both organizations have their own customer called Max Mustermann. These are two
+separate records with different IDs, to show that the data is kept apart.
+
 ## API
 
 All routes start with `/api`. Except for `health` and `sign-in`, they need a
@@ -86,7 +87,8 @@ Interactions cannot be changed or deleted.
 
 Errors: `400` invalid input, `401` not signed in, `403` not allowed,
 `404` not found (also for customers of another organization), `409` email
-already in use, or the customer to delete has interactions.
+already in use, or the customer to delete has interactions. They are JSON, or a
+readable page when the address is opened in a browser.
 
 ## Project structure
 
@@ -102,8 +104,8 @@ backend/test/      HTTP tests against a real database
 database/          Docker Compose file for PostgreSQL
 frontend/src/
   api/             all requests to the backend
-  pages/           login and customer pages
-  components/      customer form and table, error pages
+  pages/           login, customer list and customer profile
+  components/      customer form and table, interaction form and list, error pages
 ```
 
 ## Development

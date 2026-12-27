@@ -8,6 +8,7 @@ import {
   type ErrorStatus,
 } from './api/client';
 import { ErrorPage } from './components/ErrorPage';
+import { CustomerProfilePage } from './pages/CustomerProfilePage';
 import { CustomersPage } from './pages/CustomersPage';
 import { LoginPage } from './pages/LoginPage';
 import './App.css';
@@ -130,6 +131,7 @@ function App() {
           index
           element={<CustomersPage canDelete={user.role === 'admin'} />}
         />
+        <Route path="customers/:id" element={<CustomerProfilePage />} />
         <Route
           path="*"
           element={<ErrorPage status={404}>{homeLink}</ErrorPage>}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import type { Customer } from '../api/customers';
 
 interface Props {
@@ -40,7 +41,9 @@ export function CustomerTable({
 
             return (
               <tr key={customer.id}>
-                <td>{fullName}</td>
+                <td>
+                  <Link to={`/customers/${customer.id}`}>{fullName}</Link>
+                </td>
                 <td>{customer.email}</td>
                 <td>{customer.phone}</td>
                 <td>

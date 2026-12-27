@@ -24,6 +24,9 @@ export function getErrorStatus(error: unknown): ErrorStatus | null {
   if (status === 401 || status === 403 || status === 404) {
     return status;
   }
+  if (status === 400) {
+    return 404; // The address holds an impossible ID, e.g. /customers/abc
+  }
   return status >= 500 ? 500 : null;
 }
 
