@@ -1,0 +1,24 @@
+# Start with `npm run db:up` from the backend folder (it passes backend/.env).
+name: courte-crm
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${DB_USER:?set DB_USER in backend/.env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in backend/.env}
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in backend/.env}
+    ports:
+      # 127.0.0.1: reachable from this computer only, not from the network
+      - '127.0.0.1:${DB_PORT:-5433}:5432'
+    volumes:
+      # The data lives in this volume, so it survives container restarts
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  postgres-data:
