@@ -159,6 +159,25 @@ describe('Interactions (e2e)', () => {
     expect(await count()).toBe(1);
   });
 
+  it('keeps the histories of two customers with the same name and email apart', async () => {
+    const other = await signIn(app, 'admin@second.test');
+    await api().post(url).send(call).expect(201);
+    await as(other)
+      .post('/api/customers/2/interactions')
+      .send({ type: 'note', description: 'Only for organization 2' })
+      .expect(201);
+
+    const first = await api().get(url).expect(200);
+    expect(first.body).toHaveLength(1);
+    expect(first.body[0].description).toBe(call.description);
+
+    const second = await as(other)
+      .get('/api/customers/2/interactions')
+      .expect(200);
+    expect(second.body).toHaveLength(1);
+    expect(second.body[0].description).toBe('Only for organization 2');
+  });
+
   it('has a database that refuses a mix of two organizations', async () => {
     // Bypasses the API: organization 2 with a customer of organization 1
     const insert = dataSource.getRepository(InteractionEntity).insert({

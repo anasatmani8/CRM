@@ -33,6 +33,11 @@ const demo: {
   organization: string;
   users: { name: string; email: string; role: UserRole }[];
   customers: (typeof max)[];
+  // Logged for Max, by the first user
+  interactions: Pick<
+    InteractionEntity,
+    'type' | 'description' | 'occurredAt'
+  >[];
 }[] = [
   {
     organization: 'Demo Company',
@@ -45,6 +50,18 @@ const demo: {
       },
     ],
     customers: [max, sarah],
+    interactions: [
+      {
+        type: 'call',
+        description: 'Asked about prices for the new package.',
+        occurredAt: new Date('2026-12-21T14:00:00+01:00'),
+      },
+      {
+        type: 'email',
+        description: 'Sent the offer as discussed on the phone.',
+        occurredAt: new Date('2026-12-22T10:30:00+01:00'),
+      },
+    ],
   },
   {
     // Shares Max with Demo Company, to show that the data is separate
@@ -53,20 +70,13 @@ const demo: {
       { name: 'Second Admin', email: 'admin@second.example', role: 'admin' },
     ],
     customers: [max, julia],
-  },
-];
-
-// Logged for Max, by the first user of each organization
-const interactions = [
-  {
-    type: 'call' as const,
-    description: 'Asked about prices for the new package.',
-    occurredAt: new Date('2026-12-21T14:00:00+01:00'),
-  },
-  {
-    type: 'email' as const,
-    description: 'Sent the offer as discussed on the phone.',
-    occurredAt: new Date('2026-12-22T10:30:00+01:00'),
+    interactions: [
+      {
+        type: 'meeting',
+        description: 'Second Company: first meeting at their office.',
+        occurredAt: new Date('2026-12-18T09:00:00+01:00'),
+      },
+    ],
   },
 ];
 
@@ -88,7 +98,7 @@ try {
 
   // One transaction: either all demo data is stored or none of it
   await dataSource.transaction(async (manager) => {
-    for (const { organization, users, customers } of demo) {
+    for (const { organization, users, customers, interactions } of demo) {
       await manager
         .createQueryBuilder()
         .insert()
