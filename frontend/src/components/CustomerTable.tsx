@@ -4,6 +4,7 @@ import type { Customer } from '../api/customers';
 interface Props {
   customers: Customer[];
   disabled: boolean;
+  canDelete: boolean; // only hides the button, the server enforces the rule
   onEdit: (customer: Customer) => void;
   onDelete: (customer: Customer) => void;
 }
@@ -11,6 +12,7 @@ interface Props {
 export function CustomerTable({
   customers,
   disabled,
+  canDelete,
   onEdit,
   onDelete,
 }: Props) {
@@ -68,13 +70,15 @@ export function CustomerTable({
                       >
                         Edit
                       </button>
-                      <button
-                        disabled={disabled}
-                        aria-label={`Delete ${fullName}`}
-                        onClick={() => setConfirmingId(customer.id)}
-                      >
-                        Delete
-                      </button>
+                      {canDelete && (
+                        <button
+                          disabled={disabled}
+                          aria-label={`Delete ${fullName}`}
+                          onClick={() => setConfirmingId(customer.id)}
+                        >
+                          Delete
+                        </button>
+                      )}
                     </div>
                   )}
                 </td>

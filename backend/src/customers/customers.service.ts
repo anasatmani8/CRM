@@ -11,6 +11,8 @@ import type { Customer } from './custumers.interface.js';
 
 const UNIQUE_VIOLATION = '23505'; // PostgreSQL error code
 
+// Every method takes the organization of the signed-in user and puts it in the
+// query. Another organization's customer is therefore simply "not found".
 @Injectable()
 export class CustomersService {
   constructor(
@@ -18,34 +20,48 @@ export class CustomersService {
     private readonly customers: Repository<CustomerEntity>,
   ) {}
 
-  findAll(): Promise<Customer[]> {
+  async findAll(organizationId: number): Promise<Customer[]> {
     // Without ORDER BY, PostgreSQL may return rows in any order
-    return this.customers.find({ order: { id: 'ASC' } });
+    const customers = await this.customers.find({
+      where: { organizationId },
+      order: { id: 'ASC' },
+    });
+    return customers.map(toCustomer);
   }
 
-  async findOne(id: number): Promise<Customer> {
-    const customer = await this.customers.findOneBy({ id });
+  async findOne(organizationId: number, id: number): Promise<Customer> {
+    const customer = await this.customers.findOneBy({ id, organizationId });
 
     if (!customer) {
       throw this.notFound(id);
     }
 
-    return customer;
+    return toCustomer(customer);
   }
 
-  async create(data: CreateCustomer): Promise<Customer> {
+  async create(
+    organizationId: number,
+    data: CreateCustomer,
+  ): Promise<Customer> {
     try {
-      return await this.customers.save(this.customers.create(data));
+      const customer = await this.customers.save(
+        this.customers.create({ ...data, organizationId }),
+      );
+      return toCustomer(customer);
     } catch (error) {
       throw this.translateError(error);
     }
   }
 
-  async update(id: number, data: UpdateCustomer): Promise<Customer> {
+  async update(
+    organizationId: number,
+    id: number,
+    data: UpdateCustomer,
+  ): Promise<Customer> {
     try {
       // One UPDATE statement. Loading the customer and calling save() could
       // re-insert it if someone else deleted it in between.
-      const result = await this.customers.update({ id }, data);
+      const result = await this.customers.update({ id, organizationId }, data);
 
       if (!result.affected) {
         throw this.notFound(id);
@@ -54,11 +70,11 @@ export class CustomersService {
       throw this.translateError(error);
     }
 
-    return this.findOne(id);
+    return this.findOne(organizationId, id);
   }
 
-  async remove(id: number): Promise<void> {
-    const result = await this.customers.delete({ id });
+  async remove(organizationId: number, id: number): Promise<void> {
+    const result = await this.customers.delete({ id, organizationId });
 
     if (!result.affected) {
       throw this.notFound(id);
@@ -79,4 +95,10 @@ export class CustomersService {
     }
     return error;
   }
+}
+
+// Only the public fields: organizationId is internal
+function toCustomer(entity: CustomerEntity): Customer {
+  const { id, firstName, lastName, email, phone } = entity;
+  return { id, firstName, lastName, email, phone };
 }

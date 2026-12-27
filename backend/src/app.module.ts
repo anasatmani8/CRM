@@ -1,8 +1,10 @@
+import { AuthorizationModule } from '@nestjs/authorization';
 import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuthModule } from './auth/auth.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { getDatabaseOptions } from './database/database.options.js';
 
@@ -19,6 +21,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'backend',
     }),
     TypeOrmModule.forRootAsync({ useFactory: getDatabaseOptions }),
+    // Order matters: first find out who the user is, then what they may do
+    AuthModule,
+    AuthorizationModule.forRoot(),
     CustomersModule,
   ],
   controllers: [AppController],

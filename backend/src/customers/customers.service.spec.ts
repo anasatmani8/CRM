@@ -31,16 +31,16 @@ describe('CustomersService', () => {
     repository.update.mockResolvedValue({ affected: 0 });
     repository.delete.mockResolvedValue({ affected: 0 });
 
-    await expect(service.findOne(9)).rejects.toThrow(NotFoundException);
-    await expect(service.update(9, { phone: '12345' })).rejects.toThrow(
+    await expect(service.findOne(1, 9)).rejects.toThrow(NotFoundException);
+    await expect(service.update(1, 9, { phone: '12345' })).rejects.toThrow(
       NotFoundException,
     );
-    await expect(service.remove(9)).rejects.toThrow(NotFoundException);
+    await expect(service.remove(1, 9)).rejects.toThrow(NotFoundException);
   });
 
   it('turns a unique violation into ConflictException', async () => {
     repository.update.mockRejectedValue(databaseError('23505'));
-    await expect(service.update(1, { email: 'a@b.de' })).rejects.toThrow(
+    await expect(service.update(1, 1, { email: 'a@b.de' })).rejects.toThrow(
       ConflictException,
     );
   });
@@ -48,6 +48,6 @@ describe('CustomersService', () => {
   it('does not hide other database errors', async () => {
     const error = databaseError('57P01');
     repository.update.mockRejectedValue(error);
-    await expect(service.update(1, { email: 'a@b.de' })).rejects.toBe(error);
+    await expect(service.update(1, 1, { email: 'a@b.de' })).rejects.toBe(error);
   });
 });

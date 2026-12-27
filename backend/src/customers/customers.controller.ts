@@ -1,15 +1,16 @@
 import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Delete,
-  Param,
   Body,
+  Controller,
+  Delete,
+  Get,
   HttpCode,
+  Param,
+  Patch,
+  Post,
 } from '@nestjs/common';
-
-import { CustomersService } from './customers.service.js';
+import { CurrentUser } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+import { CustomerPolicy } from './customer.policy.js';
 import {
   createCustomerSchema,
   customerIdSchema,
@@ -17,42 +18,58 @@ import {
   type CreateCustomer,
   type UpdateCustomer,
 } from './customers.schemas.js';
+import { CustomersService } from './customers.service.js';
 import type { Customer } from './custumers.interface.js';
 
+// The organization always comes from the signed-in user, never from the URL or
+// body, where the client could put any value.
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
   @Get()
-  findAll(): Promise<Customer[]> {
-    return this.customersService.findAll();
+  @Can(CustomerPolicy, 'view')
+  findAll(
+    @CurrentUser('organizationId') organizationId: number,
+  ): Promise<Customer[]> {
+    return this.customersService.findAll(organizationId);
   }
 
   @Get(':id')
+  @Can(CustomerPolicy, 'view')
   findOne(
+    @CurrentUser('organizationId') organizationId: number,
     @Param('id', { schema: customerIdSchema }) id: number,
   ): Promise<Customer> {
-    return this.customersService.findOne(id);
+    return this.customersService.findOne(organizationId, id);
   }
 
   @Post()
+  @Can(CustomerPolicy, 'create')
   create(
+    @CurrentUser('organizationId') organizationId: number,
     @Body({ schema: createCustomerSchema }) data: CreateCustomer,
   ): Promise<Customer> {
-    return this.customersService.create(data);
+    return this.customersService.create(organizationId, data);
   }
 
   @Patch(':id')
+  @Can(CustomerPolicy, 'update')
   update(
+    @CurrentUser('organizationId') organizationId: number,
     @Param('id', { schema: customerIdSchema }) id: number,
     @Body({ schema: updateCustomerSchema }) data: UpdateCustomer,
   ): Promise<Customer> {
-    return this.customersService.update(id, data);
+    return this.customersService.update(organizationId, id, data);
   }
 
   @Delete(':id')
+  @Can(CustomerPolicy, 'delete')
   @HttpCode(204) // success, with no response body
-  remove(@Param('id', { schema: customerIdSchema }) id: number): Promise<void> {
-    return this.customersService.remove(id);
+  remove(
+    @CurrentUser('organizationId') organizationId: number,
+    @Param('id', { schema: customerIdSchema }) id: number,
+  ): Promise<void> {
+    return this.customersService.remove(organizationId, id);
   }
 }

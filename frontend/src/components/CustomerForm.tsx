@@ -1,9 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import {
-  getErrorMessage,
-  type Customer,
-  type CustomerInput,
-} from '../api/customers';
+import { getErrorMessage } from '../api/client';
+import type { Customer, CustomerInput } from '../api/customers';
 
 const EMPTY: CustomerInput = {
   firstName: '',

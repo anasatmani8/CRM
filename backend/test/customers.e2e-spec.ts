@@ -1,26 +1,30 @@
-import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types.js';
-import { DataSource } from 'typeorm';
-import { configureApp } from './../src/app.setup.js';
+import type { App } from 'supertest/types.js';
 import { CustomerEntity } from './../src/customers/customer.entity.js';
-import { CustomersModule } from './../src/customers/customers.module.js';
-import { getDatabaseOptions } from './../src/database/database.options.js';
+import { createTestApp, resetDatabase, signIn } from './test-app.js';
 
 const existing = [
   {
+    organizationId: 1,
     firstName: 'Max',
     lastName: 'Mustermann',
     email: 'max@example.com',
     phone: '+49123456789',
   },
   {
+    organizationId: 1,
     firstName: 'Sarah',
     lastName: 'Schmidt',
     email: 'sarah@example.com',
     phone: '+49987654321',
+  },
+  {
+    organizationId: 2,
+    firstName: 'Julia',
+    lastName: 'Weber',
+    email: 'julia@example.com',
+    phone: '+49301234567',
   },
 ];
 
@@ -33,25 +37,22 @@ const newCustomer = {
 
 describe('Customers (e2e)', () => {
   let app: INestApplication<App>;
-  const api = () => request(app.getHttpServer());
+  let cookie: string;
+
+  // Requests are sent as the admin of organization 1 unless stated otherwise
+  const as = (sessionCookie: string) =>
+    request.agent(app.getHttpServer()).set('Cookie', sessionCookie);
+  const api = () => as(cookie);
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [TypeOrmModule.forRoot(getDatabaseOptions()), CustomersModule],
-    }).compile();
-
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
   });
 
-  // Every test starts with the same two customers, so tests stay independent.
+  // Every test starts with the same data, so tests stay independent.
   beforeEach(async () => {
-    const dataSource = app.get(DataSource);
-    // This deletes all customers, so make sure it is the test database
-    expect(dataSource.options.database).toMatch(/_test$/);
-    await dataSource.query('TRUNCATE customers RESTART IDENTITY');
+    const dataSource = await resetDatabase(app);
     await dataSource.getRepository(CustomerEntity).insert(existing);
+    cookie = await signIn(app, 'admin@first.test');
   });
 
   afterAll(async () => {
@@ -74,8 +75,8 @@ describe('Customers (e2e)', () => {
       .send({ ...newCustomer, firstName: '  Anna  ' })
       .expect(201);
 
-    expect(body).toEqual({ id: 3, ...newCustomer });
-    await api().get('/api/customers/3').expect(200, body);
+    expect(body).toEqual({ id: 4, ...newCustomer });
+    await api().get('/api/customers/4').expect(200, body);
   });
 
   it('PATCH changes only the fields that were sent', async () => {
@@ -103,6 +104,11 @@ describe('Customers (e2e)', () => {
     ['an invalid email', { ...newCustomer, email: 'nope' }, 'email'],
     ['an invalid phone', { ...newCustomer, phone: 'abc' }, 'phone'],
     ['a client-supplied ID', { ...newCustomer, id: 1 }, 'id'],
+    [
+      'a client-supplied organization',
+      { ...newCustomer, organizationId: 2 },
+      'organizationId',
+    ],
   ])('POST rejects %s', async (_case, payload, field) => {
     const { body } = await api()
       .post('/api/customers')
@@ -115,6 +121,7 @@ describe('Customers (e2e)', () => {
     ['an empty body', {}],
     ['a null field', { firstName: null }],
     ['a changed ID', { id: 99 }],
+    ['a changed organization', { organizationId: 2 }],
   ])('PATCH rejects %s', async (_case, payload) => {
     await api().patch('/api/customers/1').send(payload).expect(400);
   });
@@ -159,5 +166,57 @@ describe('Customers (e2e)', () => {
     expect(responses.map((r) => r.status).sort((a, b) => a - b)).toEqual([
       201, 409,
     ]);
+  });
+
+  describe('organization isolation', () => {
+    it('lists only customers of the own organization', async () => {
+      const first = await api().get('/api/customers').expect(200);
+      expect(first.body.map((c: { id: number }) => c.id)).toEqual([1, 2]);
+
+      const other = await signIn(app, 'admin@second.test');
+      const second = await as(other).get('/api/customers').expect(200);
+      expect(second.body.map((c: { id: number }) => c.id)).toEqual([3]);
+    });
+
+    it("answers 404 for another organization's customer and leaves it unchanged", async () => {
+      await api().get('/api/customers/3').expect(404);
+      await api()
+        .patch('/api/customers/3')
+        .send({ phone: '99999' })
+        .expect(404);
+      await api().delete('/api/customers/3').expect(404);
+
+      const other = await signIn(app, 'admin@second.test');
+      const { body } = await as(other).get('/api/customers/3').expect(200);
+      expect(body.phone).toBe('+49301234567');
+    });
+
+    it('allows the same customer email in two organizations', async () => {
+      const other = await signIn(app, 'admin@second.test');
+      await as(other)
+        .post('/api/customers')
+        .send({ ...newCustomer, email: 'max@example.com' })
+        .expect(201);
+    });
+  });
+
+  describe('employee permissions', () => {
+    beforeEach(async () => {
+      cookie = await signIn(app, 'employee@first.test');
+    });
+
+    it('may view, create and edit customers', async () => {
+      await api().get('/api/customers').expect(200);
+      await api().post('/api/customers').send(newCustomer).expect(201);
+      await api()
+        .patch('/api/customers/1')
+        .send({ phone: '12345' })
+        .expect(200);
+    });
+
+    it('may not delete customers', async () => {
+      await api().delete('/api/customers/1').expect(403);
+      await api().get('/api/customers/1').expect(200);
+    });
   });
 });

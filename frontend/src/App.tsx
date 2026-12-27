@@ -1,120 +1,80 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  createCustomer,
-  deleteCustomer,
-  getCustomers,
-  getErrorMessage,
-  updateCustomer,
-  type Customer,
-  type CustomerInput,
-} from './api/customers';
-import { CustomerForm } from './components/CustomerForm';
-import { CustomerTable } from './components/CustomerTable';
+import { getCurrentUser, signOut, type User } from './api/auth';
+import { getErrorMessage, setSessionLostHandler } from './api/client';
+import { CustomersPage } from './pages/CustomersPage';
+import { LoginPage } from './pages/LoginPage';
 import './App.css';
 
 function App() {
-  // null means "never loaded", which is different from an empty list
-  const [customers, setCustomers] = useState<Customer[] | null>(null);
-  const [editing, setEditing] = useState<Customer | null>(null);
-  const [busy, setBusy] = useState(true); // a request is running
+  // undefined: not known yet, null: nobody is signed in
+  const [user, setUser] = useState<User | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
-  // Handles its own errors: a failed refresh must not look like a failed save.
-  const loadCustomers = useCallback(
+  const loadUser = useCallback(
     () =>
-      getCustomers().then(
-        (data) => {
-          setCustomers(data);
+      getCurrentUser().then(
+        (currentUser) => {
+          setUser(currentUser);
           setError(null);
         },
-        (err: unknown) =>
-          setError(`Could not load customers. ${getErrorMessage(err)}`),
+        (err: unknown) => setError(getErrorMessage(err)),
       ),
     [],
   );
 
   useEffect(() => {
-    void loadCustomers().finally(() => setBusy(false));
-  }, [loadCustomers]);
+    // Any 401 while working, e.g. an expired session, leads back to the login
+    setSessionLostHandler(() => setUser(null));
+    void loadUser();
+  }, [loadUser]);
 
-  async function handleRetry() {
-    setBusy(true);
-    await loadCustomers();
-    setBusy(false);
-  }
-
-  // Errors are passed on to the form, which shows them next to the input.
-  async function handleSave(data: CustomerInput) {
-    setBusy(true);
+  async function handleSignOut() {
     try {
-      if (editing) {
-        await updateCustomer(editing.id, data);
-      } else {
-        await createCustomer(data);
-      }
-      await loadCustomers();
-      setEditing(null);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleDelete(customer: Customer) {
-    setBusy(true);
-    try {
-      await deleteCustomer(customer.id);
-      if (editing?.id === customer.id) {
-        setEditing(null);
-      }
-      await loadCustomers();
+      await signOut();
+      setError(null);
+      setUser(null);
     } catch (err) {
-      setError(`Could not delete customer. ${getErrorMessage(err)}`);
-    } finally {
-      setBusy(false);
+      setError(`Could not sign out. ${getErrorMessage(err)}`);
     }
+  }
+
+  if (user === undefined) {
+    return (
+      <main>
+        {error ? (
+          <div className="error banner" role="alert">
+            <span>{error}</span>
+            <button onClick={loadUser}>Try again</button>
+          </div>
+        ) : (
+          <p role="status">Loading…</p>
+        )}
+      </main>
+    );
+  }
+
+  if (user === null) {
+    return <LoginPage onSignedIn={setUser} />;
   }
 
   return (
-    <main>
-      <header>
-        <h1>Customers</h1>
-        <p role="status">{busy ? 'Loading…' : ''}</p>
-      </header>
-
-      {error && (
-        <div className="error banner" role="alert">
-          <span>{error}</span>
-          <button onClick={handleRetry} disabled={busy}>
-            Reload list
-          </button>
+    <>
+      <div className="topbar">
+        <strong>{user.organizationName}</strong>
+        <div className="actions">
+          <span>
+            {user.name} ({user.role})
+          </span>
+          <button onClick={handleSignOut}>Sign out</button>
         </div>
-      )}
-
-      <div className="layout">
-        {/* A new key makes React recreate the form, which resets its inputs */}
-        <CustomerForm
-          key={editing?.id ?? 'new'}
-          customer={editing}
-          disabled={busy}
-          onSave={handleSave}
-          onCancel={() => setEditing(null)}
-        />
-
-        <section className="card">
-          <h2>All customers{customers && ` (${customers.length})`}</h2>
-          {customers ? (
-            <CustomerTable
-              customers={customers}
-              disabled={busy}
-              onEdit={setEditing}
-              onDelete={handleDelete}
-            />
-          ) : (
-            <p>{busy ? 'Loading customers…' : 'Customers are unavailable.'}</p>
-          )}
-        </section>
       </div>
-    </main>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <CustomersPage canDelete={user.role === 'admin'} />
+    </>
   );
 }
 

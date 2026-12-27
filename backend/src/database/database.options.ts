@@ -1,7 +1,11 @@
 import type { DataSourceOptions } from 'typeorm';
 import { z } from 'zod';
 import { CustomerEntity } from '../customers/customer.entity.js';
+import { OrganizationEntity } from '../organizations/organization.entity.js';
+import { UserEntity } from '../users/user.entity.js';
 import { CreateCustomers1798334758344 } from './migrations/1798334758344-CreateCustomers.js';
+import { AddOrganizationToCustomers1798411822361 } from './migrations/1798411822361-AddOrganizationToCustomers.js';
+import { CreateOrganizationsAndUsers1798411776865 } from './migrations/1798411776865-CreateOrganizationsAndUsers.js';
 
 const envSchema = z.object({
   DB_HOST: z.string().min(1),
@@ -28,8 +32,13 @@ export function getDatabaseOptions(): DataSourceOptions {
     username: env.data.DB_USER,
     password: env.data.DB_PASSWORD,
     database: env.data.DB_NAME,
-    entities: [CustomerEntity],
-    migrations: [CreateCustomers1798334758344], // add new migrations here
+    entities: [CustomerEntity, OrganizationEntity, UserEntity],
+    migrations: [
+      // Add new migrations at the end
+      CreateCustomers1798334758344,
+      CreateOrganizationsAndUsers1798411776865,
+      AddOrganizationToCustomers1798411822361,
+    ],
     // Apply pending migrations when the app starts
     migrationsRun: true,
     // true would alter tables to match the entities, and can delete data
