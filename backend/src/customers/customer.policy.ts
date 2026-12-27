@@ -22,6 +22,6 @@ export class CustomerPolicy {
   }
 }
 
-function isStaff(user: User | null): boolean {
+export function isStaff(user: User | null): boolean {
   return user?.role === 'admin' || user?.role === 'employee';
 }

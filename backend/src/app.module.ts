@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { getDatabaseOptions } from './database/database.options.js';
+import { InteractionsModule } from './interactions/interactions.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -25,6 +26,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     AuthorizationModule.forRoot(),
     CustomersModule,
+    InteractionsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

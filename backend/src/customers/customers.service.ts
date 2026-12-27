@@ -4,12 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, type Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
+import {
+  FOREIGN_KEY_VIOLATION,
+  isDatabaseError,
+  UNIQUE_VIOLATION,
+} from '../database/database.errors.js';
 import { CustomerEntity } from './customer.entity.js';
 import type { CreateCustomer, UpdateCustomer } from './customers.schemas.js';
 import type { Customer } from './custumers.interface.js';
-
-const UNIQUE_VIOLATION = '23505'; // PostgreSQL error code
 
 // Every method takes the organization of the signed-in user and puts it in the
 // query. Another organization's customer is therefore simply "not found".
@@ -74,10 +77,19 @@ export class CustomersService {
   }
 
   async remove(organizationId: number, id: number): Promise<void> {
-    const result = await this.customers.delete({ id, organizationId });
+    try {
+      const result = await this.customers.delete({ id, organizationId });
 
-    if (!result.affected) {
-      throw this.notFound(id);
+      if (!result.affected) {
+        throw this.notFound(id);
+      }
+    } catch (error) {
+      if (isDatabaseError(error, FOREIGN_KEY_VIOLATION)) {
+        throw new ConflictException(
+          'This customer has an interaction history and cannot be deleted',
+        );
+      }
+      throw error;
     }
   }
 
@@ -87,10 +99,7 @@ export class CustomersService {
 
   // Turns a duplicate email into a 409; any other error is passed on unchanged.
   private translateError(error: unknown): unknown {
-    if (
-      error instanceof QueryFailedError &&
-      (error.driverError as { code?: string }).code === UNIQUE_VIOLATION
-    ) {
+    if (isDatabaseError(error, UNIQUE_VIOLATION)) {
       return new ConflictException('A customer with this email already exists');
     }
     return error;

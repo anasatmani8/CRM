@@ -1,11 +1,13 @@
 import type { DataSourceOptions } from 'typeorm';
 import { z } from 'zod';
 import { CustomerEntity } from '../customers/customer.entity.js';
+import { InteractionEntity } from '../interactions/interaction.entity.js';
 import { OrganizationEntity } from '../organizations/organization.entity.js';
 import { UserEntity } from '../users/user.entity.js';
 import { CreateCustomers1798334758344 } from './migrations/1798334758344-CreateCustomers.js';
 import { AddOrganizationToCustomers1798411822361 } from './migrations/1798411822361-AddOrganizationToCustomers.js';
 import { CreateOrganizationsAndUsers1798411776865 } from './migrations/1798411776865-CreateOrganizationsAndUsers.js';
+import { CreateInteractions1798413649456 } from './migrations/1798413649456-CreateInteractions.js';
 
 const envSchema = z.object({
   DB_HOST: z.string().min(1),
@@ -32,12 +34,18 @@ export function getDatabaseOptions(): DataSourceOptions {
     username: env.data.DB_USER,
     password: env.data.DB_PASSWORD,
     database: env.data.DB_NAME,
-    entities: [CustomerEntity, OrganizationEntity, UserEntity],
+    entities: [
+      CustomerEntity,
+      InteractionEntity,
+      OrganizationEntity,
+      UserEntity,
+    ],
     migrations: [
       // Add new migrations at the end
       CreateCustomers1798334758344,
       CreateOrganizationsAndUsers1798411776865,
       AddOrganizationToCustomers1798411822361,
+      CreateInteractions1798413649456,
     ],
     // Apply pending migrations when the app starts
     migrationsRun: true,

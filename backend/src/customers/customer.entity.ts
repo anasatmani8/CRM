@@ -14,6 +14,9 @@ import type { Customer } from './custumers.interface.js';
 // them twice. The database enforces this, so it holds for parallel requests.
 @Entity('customers')
 @Unique('UQ_customers_organization_email', ['organizationId', 'email'])
+// Always true, since id alone is unique, but PostgreSQL requires it before the
+// foreign key of `interactions` may point to both columns.
+@Unique('UQ_customers_organization_id', ['organizationId', 'id'])
 export class CustomerEntity implements Customer {
   @PrimaryGeneratedColumn()
   id: number;

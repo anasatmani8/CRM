@@ -10,5 +10,7 @@ import { CustomersService } from './customers.service.js';
   imports: [TypeOrmModule.forFeature([CustomerEntity])],
   controllers: [CustomersController],
   providers: [CustomersService, CustomerPolicy],
+  // The interactions module checks through it who a customer belongs to
+  exports: [CustomersService],
 })
 export class CustomersModule {}

@@ -1,5 +1,6 @@
 import { PasswordHasher } from '@nestjs/authentication';
 import { CustomerEntity } from '../customers/customer.entity.js';
+import { InteractionEntity } from '../interactions/interaction.entity.js';
 import { OrganizationEntity } from '../organizations/organization.entity.js';
 import { UserEntity } from '../users/user.entity.js';
 import type { UserRole } from '../users/user.interface.js';
@@ -7,6 +8,7 @@ import dataSource from './data-source.js';
 
 // Demo data for local development. Safe to run repeatedly: existing rows are
 // kept, only the demo users' password is reset to SEED_USER_PASSWORD.
+// Interactions are only added to an organization that has none yet.
 
 const max = {
   firstName: 'Max',
@@ -54,6 +56,20 @@ const demo: {
   },
 ];
 
+// Logged for Max, by the first user of each organization
+const interactions = [
+  {
+    type: 'call' as const,
+    description: 'Asked about prices for the new package.',
+    occurredAt: new Date('2026-12-21T14:00:00+01:00'),
+  },
+  {
+    type: 'email' as const,
+    description: 'Sent the offer as discussed on the phone.',
+    occurredAt: new Date('2026-12-22T10:30:00+01:00'),
+  },
+];
+
 const password = process.env.SEED_USER_PASSWORD;
 if (!password || password.length < 12) {
   throw new Error(
@@ -97,9 +113,28 @@ try {
         .values(customers.map((customer) => ({ ...customer, organizationId })))
         .orIgnore()
         .execute();
+
+      if (!(await manager.existsBy(InteractionEntity, { organizationId }))) {
+        const { id: customerId } = await manager.findOneByOrFail(
+          CustomerEntity,
+          { organizationId, email: max.email },
+        );
+        const { id: createdById } = await manager.findOneByOrFail(UserEntity, {
+          email: users[0].email,
+        });
+        await manager.insert(
+          InteractionEntity,
+          interactions.map((interaction) => ({
+            ...interaction,
+            organizationId,
+            customerId,
+            createdById,
+          })),
+        );
+      }
     }
   });
-  console.log('Demo organizations, users and customers are in the database.');
+  console.log('The demo data is in the database.');
 } finally {
   await dataSource.destroy();
 }

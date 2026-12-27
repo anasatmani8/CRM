@@ -5,7 +5,7 @@ customers of their own organization.
 
 | Part | Technology |
 |---|---|
-| Frontend | React, TypeScript, Vite |
+| Frontend | React, React Router, TypeScript, Vite |
 | Backend | NestJS, TypeScript, Zod |
 | Database | PostgreSQL 17, TypeORM |
 
@@ -15,13 +15,15 @@ customers of their own organization.
 - Create, view, edit and delete customers
 - Several organizations in one database, each seeing only its own data
 - Roles: only admins can delete customers
+- Interaction history per customer (calls, meetings, emails, notes), API only
+- Error pages for 401, 403, 404 and 500
 
-Planned next: an interaction history (calls, meetings, emails, notes) on a
-customer profile page.
+Planned next: a customer profile page that shows the interaction history and has
+a form to add to it.
 
 ## Getting started
 
-You need [Node.js](https://nodejs.org) 22.13+ or 24.11+, and
+You need [Node.js](https://nodejs.org) 22.22+ or 24.11+, and
 [Docker](https://www.docker.com/products/docker-desktop/), which must be running.
 
 **1. Backend**
@@ -73,11 +75,18 @@ signed-in user.
 | GET | `/customers/:id` | Get one customer | Any |
 | POST | `/customers` | Create a customer | Any |
 | PATCH | `/customers/:id` | Change some fields | Any |
-| DELETE | `/customers/:id` | Delete a customer | Admin |
+| DELETE | `/customers/:id` | Delete a customer without interactions | Admin |
+| GET | `/customers/:id/interactions` | Interaction history, newest first | Any |
+| POST | `/customers/:id/interactions` | Log an interaction | Any |
+
+An interaction needs a `type` (`call`, `meeting`, `email` or `note`) and a
+`description`. `occurredAt` is optional and defaults to now. It needs a time
+zone, e.g. `2026-12-22T10:30:00+01:00`, and must not be in the future.
+Interactions cannot be changed or deleted.
 
 Errors: `400` invalid input, `401` not signed in, `403` not allowed,
 `404` not found (also for customers of another organization), `409` email
-already in use.
+already in use, or the customer to delete has interactions.
 
 ## Project structure
 
@@ -87,13 +96,14 @@ backend/src/
   users/           user accounts and roles
   organizations/   the tenants
   customers/       routes, business logic, validation, permissions
+  interactions/    the interaction history of customers
   database/        connection settings, migrations, demo data
 backend/test/      HTTP tests against a real database
 database/          Docker Compose file for PostgreSQL
 frontend/src/
   api/             all requests to the backend
   pages/           login and customer pages
-  components/      customer form and table
+  components/      customer form and table, error pages
 ```
 
 ## Development
@@ -107,7 +117,9 @@ frontend/src/
 | `npm run migration:generate -- src/database/migrations/Name` | Create a migration after changing an entity |
 | `npm run migration:revert` | Undo the latest migration |
 
-In `frontend`: `npm run lint` and `npm run build`.
+In `frontend`: `npm run lint` and `npm run build`. With `npm run dev`, the error
+pages can be viewed at `/errors/401`, `/errors/403`, `/errors/404` and
+`/errors/500`.
 
 Add new migrations to the list in `backend/src/database/database.options.ts`.
 They are applied when the backend starts.
