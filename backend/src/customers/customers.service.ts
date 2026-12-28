@@ -10,9 +10,11 @@ import {
   isDatabaseError,
   UNIQUE_VIOLATION,
 } from '../database/database.errors.js';
+import type { User } from '../users/user.interface.js';
+import { CustomerStageChangeEntity } from './customer-stage-change.entity.js';
 import { CustomerEntity } from './customer.entity.js';
 import type { CreateCustomer, UpdateCustomer } from './customers.schemas.js';
-import type { Customer } from './custumers.interface.js';
+import type { Customer, StageChange } from './custumers.interface.js';
 
 // Every method takes the organization of the signed-in user and puts it in the
 // query. Another organization's customer is therefore simply "not found".
@@ -21,6 +23,8 @@ export class CustomersService {
   constructor(
     @InjectRepository(CustomerEntity)
     private readonly customers: Repository<CustomerEntity>,
+    @InjectRepository(CustomerStageChangeEntity)
+    private readonly stageChanges: Repository<CustomerStageChangeEntity>,
   ) {}
 
   async findAll(organizationId: number): Promise<Customer[]> {
@@ -56,24 +60,61 @@ export class CustomersService {
     }
   }
 
+  // The customer and the log entry are written in one transaction, so the
+  // timeline can never miss a stage change. Locking the row makes a second,
+  // simultaneous update wait, so it logs the right "from" stage.
   async update(
-    organizationId: number,
+    { id: userId, organizationId }: User,
     id: number,
     data: UpdateCustomer,
   ): Promise<Customer> {
     try {
-      // One UPDATE statement. Loading the customer and calling save() could
-      // re-insert it if someone else deleted it in between.
-      const result = await this.customers.update({ id, organizationId }, data);
+      return await this.customers.manager.transaction(async (manager) => {
+        const customer = await manager.findOne(CustomerEntity, {
+          where: { id, organizationId },
+          lock: { mode: 'pessimistic_write' },
+        });
 
-      if (!result.affected) {
-        throw this.notFound(id);
-      }
+        if (!customer) {
+          throw this.notFound(id);
+        }
+
+        if (data.stage && data.stage !== customer.stage) {
+          await manager.insert(CustomerStageChangeEntity, {
+            organizationId,
+            customerId: id,
+            changedById: userId,
+            fromStage: customer.stage,
+            toStage: data.stage,
+          });
+        }
+        await manager.update(CustomerEntity, { id, organizationId }, data);
+        return toCustomer(Object.assign(customer, data));
+      });
     } catch (error) {
       throw this.translateError(error);
     }
+  }
 
-    return this.findOne(organizationId, id);
+  // Newest first
+  async findStageChanges(
+    organizationId: number,
+    customerId: number,
+  ): Promise<StageChange[]> {
+    await this.findOne(organizationId, customerId); // 404 if there is none
+
+    const changes = await this.stageChanges.find({
+      where: { organizationId, customerId },
+      relations: { changedBy: true },
+      order: { changedAt: 'DESC', id: 'DESC' },
+    });
+    return changes.map(({ id, fromStage, toStage, changedAt, changedBy }) => ({
+      id,
+      fromStage,
+      toStage,
+      changedAt,
+      changedBy: changedBy.name,
+    }));
   }
 
   async remove(organizationId: number, id: number): Promise<void> {
@@ -108,6 +149,6 @@ export class CustomersService {
 
 // Only the public fields: organizationId is internal
 function toCustomer(entity: CustomerEntity): Customer {
-  const { id, firstName, lastName, email, phone } = entity;
-  return { id, firstName, lastName, email, phone };
+  const { id, firstName, lastName, email, phone, stage } = entity;
+  return { id, firstName, lastName, email, phone, stage };
 }

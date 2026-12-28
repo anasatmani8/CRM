@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CUSTOMER_STAGES } from './custumers.interface.js';
 
 // TypeScript types disappear at runtime, so they cannot protect the API from
 // bad requests. These schemas do the runtime check, and the types below are
@@ -39,6 +40,14 @@ export const createCustomerSchema = z.strictObject({
       /^\+?(?:[\s()/.-]*\d){5,15}[\s()/.-]*$/,
       'Phone must be a valid phone number',
     ),
+  // The database fills in "lead". Not .default() here: the update schema below
+  // is derived from this one and would then reset the stage on every update.
+  stage: z
+    .enum(
+      CUSTOMER_STAGES,
+      `Stage must be one of: ${CUSTOMER_STAGES.join(', ')}`,
+    )
+    .optional(),
 });
 
 // PATCH is a partial update: every field is optional, but at least one is needed.

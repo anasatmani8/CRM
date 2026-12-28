@@ -1,5 +1,6 @@
 import type { DataSourceOptions } from 'typeorm';
 import { z } from 'zod';
+import { CustomerStageChangeEntity } from '../customers/customer-stage-change.entity.js';
 import { CustomerEntity } from '../customers/customer.entity.js';
 import { InteractionEntity } from '../interactions/interaction.entity.js';
 import { OrganizationEntity } from '../organizations/organization.entity.js';
@@ -8,6 +9,7 @@ import { CreateCustomers1798334758344 } from './migrations/1798334758344-CreateC
 import { AddOrganizationToCustomers1798411822361 } from './migrations/1798411822361-AddOrganizationToCustomers.js';
 import { CreateOrganizationsAndUsers1798411776865 } from './migrations/1798411776865-CreateOrganizationsAndUsers.js';
 import { CreateInteractions1798413649456 } from './migrations/1798413649456-CreateInteractions.js';
+import { AddCustomerStage1798416171788 } from './migrations/1798416171788-AddCustomerStage.js';
 
 const envSchema = z.object({
   DB_HOST: z.string().min(1),
@@ -36,6 +38,7 @@ export function getDatabaseOptions(): DataSourceOptions {
     database: env.data.DB_NAME,
     entities: [
       CustomerEntity,
+      CustomerStageChangeEntity,
       InteractionEntity,
       OrganizationEntity,
       UserEntity,
@@ -46,6 +49,7 @@ export function getDatabaseOptions(): DataSourceOptions {
       CreateOrganizationsAndUsers1798411776865,
       AddOrganizationToCustomers1798411822361,
       CreateInteractions1798413649456,
+      AddCustomerStage1798416171788,
     ],
     // Apply pending migrations when the app starts
     migrationsRun: true,

@@ -19,7 +19,8 @@ import {
   type UpdateCustomer,
 } from './customers.schemas.js';
 import { CustomersService } from './customers.service.js';
-import type { Customer } from './custumers.interface.js';
+import type { User } from '../users/user.interface.js';
+import type { Customer, StageChange } from './custumers.interface.js';
 
 // The organization always comes from the signed-in user, never from the URL or
 // body, where the client could put any value.
@@ -44,6 +45,15 @@ export class CustomersController {
     return this.customersService.findOne(organizationId, id);
   }
 
+  @Get(':id/stage-changes')
+  @Can(CustomerPolicy, 'view')
+  findStageChanges(
+    @CurrentUser('organizationId') organizationId: number,
+    @Param('id', { schema: customerIdSchema }) id: number,
+  ): Promise<StageChange[]> {
+    return this.customersService.findStageChanges(organizationId, id);
+  }
+
   @Post()
   @Can(CustomerPolicy, 'create')
   create(
@@ -56,11 +66,11 @@ export class CustomersController {
   @Patch(':id')
   @Can(CustomerPolicy, 'update')
   update(
-    @CurrentUser('organizationId') organizationId: number,
+    @CurrentUser() user: User,
     @Param('id', { schema: customerIdSchema }) id: number,
     @Body({ schema: updateCustomerSchema }) data: UpdateCustomer,
   ): Promise<Customer> {
-    return this.customersService.update(organizationId, id, data);
+    return this.customersService.update(user, id, data);
   }
 
   @Delete(':id')

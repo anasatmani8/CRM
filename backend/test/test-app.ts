@@ -33,7 +33,7 @@ export async function resetDatabase(app: INestApplication<App>) {
   // This deletes everything, so make sure it is the test database
   expect(dataSource.options.database).toMatch(/_test$/);
   await dataSource.query(
-    'TRUNCATE organizations, users, customers, interactions RESTART IDENTITY',
+    'TRUNCATE organizations, users, customers, interactions, customer_stage_changes RESTART IDENTITY',
   );
 
   const passwordHash = await hasher.hash(TEST_PASSWORD);

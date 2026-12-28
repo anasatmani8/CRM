@@ -1,5 +1,6 @@
 import { PasswordHasher } from '@nestjs/authentication';
 import { CustomerEntity } from '../customers/customer.entity.js';
+import type { CustomerStage } from '../customers/custumers.interface.js';
 import { InteractionEntity } from '../interactions/interaction.entity.js';
 import { OrganizationEntity } from '../organizations/organization.entity.js';
 import { UserEntity } from '../users/user.entity.js';
@@ -15,18 +16,21 @@ const max = {
   lastName: 'Mustermann',
   email: 'max@example.com',
   phone: '+49123456789',
+  stage: 'proposal' as CustomerStage,
 };
 const sarah = {
   firstName: 'Sarah',
   lastName: 'Schmidt',
   email: 'sarah@example.com',
   phone: '+49987654321',
+  stage: 'contacted' as CustomerStage,
 };
 const julia = {
   firstName: 'Julia',
   lastName: 'Weber',
   email: 'julia@example.com',
   phone: '+49301234567',
+  stage: 'won' as CustomerStage,
 };
 
 const demo: {

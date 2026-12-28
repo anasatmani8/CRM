@@ -75,7 +75,7 @@ describe('Customers (e2e)', () => {
       .send({ ...newCustomer, firstName: '  Anna  ' })
       .expect(201);
 
-    expect(body).toEqual({ id: 4, ...newCustomer });
+    expect(body).toEqual({ id: 4, ...newCustomer, stage: 'lead' });
     await api().get('/api/customers/4').expect(200, body);
   });
 
@@ -103,6 +103,7 @@ describe('Customers (e2e)', () => {
     ['a NUL character', { ...newCustomer, lastName: 'a\u0000b' }, 'lastName'],
     ['an invalid email', { ...newCustomer, email: 'nope' }, 'email'],
     ['an invalid phone', { ...newCustomer, phone: 'abc' }, 'phone'],
+    ['an unknown stage', { ...newCustomer, stage: 'maybe' }, 'stage'],
     ['a client-supplied ID', { ...newCustomer, id: 1 }, 'id'],
     [
       'a client-supplied organization',
@@ -166,6 +167,73 @@ describe('Customers (e2e)', () => {
     expect(responses.map((r) => r.status).sort((a, b) => a - b)).toEqual([
       201, 409,
     ]);
+  });
+
+  describe('pipeline stage', () => {
+    const changes = '/api/customers/1/stage-changes';
+
+    it('can be chosen on creation', async () => {
+      const { body } = await api()
+        .post('/api/customers')
+        .send({ ...newCustomer, stage: 'proposal' })
+        .expect(201);
+      expect(body.stage).toBe('proposal');
+    });
+
+    it('logs who moved a customer, newest first', async () => {
+      await api().patch('/api/customers/1').send({ stage: 'contacted' });
+      await api().patch('/api/customers/1').send({ stage: 'won' }).expect(200);
+
+      const { body } = await api().get(changes).expect(200);
+      expect(body).toEqual([
+        {
+          id: 2,
+          fromStage: 'contacted',
+          toStage: 'won',
+          changedBy: 'Admin',
+          changedAt: expect.any(String),
+        },
+        {
+          id: 1,
+          fromStage: 'lead',
+          toStage: 'contacted',
+          changedBy: 'Admin',
+          changedAt: expect.any(String),
+        },
+      ]);
+    });
+
+    it('is neither reset nor logged when other fields change', async () => {
+      await api().patch('/api/customers/1').send({ stage: 'won' });
+      const { body } = await api()
+        .patch('/api/customers/1')
+        .send({ phone: '12345' })
+        .expect(200);
+      expect(body.stage).toBe('won');
+      expect((await api().get(changes)).body).toHaveLength(1);
+    });
+
+    it('logs simultaneous changes as one unbroken chain', async () => {
+      await Promise.all(
+        ['contacted', 'proposal', 'won'].map((stage) =>
+          api().patch('/api/customers/1').send({ stage }).expect(200),
+        ),
+      );
+      const { body } = await api().get(changes).expect(200);
+      const chain = body as { fromStage: string }[];
+      expect(chain.filter((c) => c.fromStage === 'lead')).toHaveLength(1);
+      expect(new Set(chain.map((c) => c.fromStage)).size).toBe(3);
+    });
+
+    it('does not keep a customer from being deleted', async () => {
+      await api().patch('/api/customers/1').send({ stage: 'lost' });
+      await api().delete('/api/customers/1').expect(204);
+    });
+
+    it("answers 404 for another organization's customer", async () => {
+      await api().get('/api/customers/3/stage-changes').expect(404);
+      await request(app.getHttpServer()).get(changes).expect(401);
+    });
   });
 
   describe('organization isolation', () => {
