@@ -5,18 +5,22 @@ customers of their own organization.
 
 | Part | Technology |
 |---|---|
-| Frontend | React, React Router, TypeScript, Vite |
+| Frontend | React, React Router, TypeScript, Vite, Tailwind CSS, Radix UI, Motion |
 | Backend | NestJS, TypeScript, Zod |
 | Database | PostgreSQL 17, TypeORM |
 
 ## Features
 
 - Sign-in with a session cookie
-- Create, view, edit and delete customers
+- Customers as a list with search, filters and sorting, or as a pipeline board
+  with drag and drop
+- A slide-over with contact details, activity timeline and notes, with an address
+  of its own (`/customers/:id`)
+- Command palette (Ctrl+K or ⌘K), light and dark mode
 - Several organizations in one database, each seeing only its own data
 - Roles: only admins can delete customers
-- Interaction history per customer on a profile page (calls, meetings,
-  emails, notes)
+- Interaction history per customer (calls, meetings, emails, notes) and a log of
+  every stage change
 - Error pages for 401, 403, 404 and 500
 
 ## Getting started
@@ -74,11 +78,15 @@ signed-in user.
 | GET | `/auth/me` | The signed-in user | Any |
 | GET | `/customers` | List customers | Any |
 | GET | `/customers/:id` | Get one customer | Any |
+| GET | `/customers/:id/stage-changes` | Stage changes, newest first | Any |
 | POST | `/customers` | Create a customer | Any |
 | PATCH | `/customers/:id` | Change some fields | Any |
 | DELETE | `/customers/:id` | Delete a customer without interactions | Admin |
 | GET | `/customers/:id/interactions` | Interaction history, newest first | Any |
 | POST | `/customers/:id/interactions` | Log an interaction | Any |
+
+A customer has a `stage`: `lead` (the default), `contacted`, `proposal`, `won` or
+`lost`. Each change is logged automatically.
 
 An interaction needs a `type` (`call`, `meeting`, `email` or `note`) and a
 `description`. `occurredAt` is optional and defaults to now. It needs a time
@@ -104,8 +112,14 @@ backend/test/      HTTP tests against a real database
 database/          Docker Compose file for PostgreSQL
 frontend/src/
   api/             all requests to the backend
-  pages/           login, customer list and customer profile
-  components/      customer form and table, interaction form and list, error pages
+  state/           shared customer data and the dialogs
+  pages/           login and customers
+  components/
+    shell/         sidebar, header, command palette
+    customers/     list, board, slide-over, form
+    activity/      timeline and its form
+    ui/            buttons, dialogs, avatars and other building blocks
+  lib/             formatting, stages, theme
 ```
 
 ## Development
@@ -121,7 +135,7 @@ frontend/src/
 
 In `frontend`: `npm run lint` and `npm run build`. With `npm run dev`, the error
 pages can be viewed at `/errors/401`, `/errors/403`, `/errors/404` and
-`/errors/500`.
+`/errors/500`. The Vite DevTools are hidden until you press Shift+Alt+D.
 
 Add new migrations to the list in `backend/src/database/database.options.ts`.
 They are applied when the backend starts.

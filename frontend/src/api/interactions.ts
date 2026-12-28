@@ -25,20 +25,18 @@ export interface InteractionInput {
 
 // The server returns the newest first
 export async function getInteractions(
-  customerId: string,
+  customerId: number,
 ): Promise<Interaction[]> {
-  const response = await request(
-    `/customers/${encodeURIComponent(customerId)}/interactions`,
-  );
+  const response = await request(`/customers/${customerId}/interactions`);
   return response.json();
 }
 
 export async function createInteraction(
-  customerId: string,
+  customerId: number,
   data: InteractionInput,
 ): Promise<void> {
   await request(
-    `/customers/${encodeURIComponent(customerId)}/interactions`,
+    `/customers/${customerId}/interactions`,
     jsonBody('POST', data),
   );
 }
